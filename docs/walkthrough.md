@@ -6,7 +6,7 @@ What `make demo` does, step by step: the commands it runs, their output, and wha
 
 Versions are readable numbers here so the broker tells the story; real pipelines use the git SHA. Running `make demo` again starts over.
 
-Pact is **consumer-driven**: the storefront (consumer) writes the contract, listing only what it uses; the product-catalogue (provider) proves its real code meets it. Each act ends with what runs where, because every deploy is checked against that.
+Pact is **consumer-driven**: the storefront (consumer) writes down what it needs from the catalogue (provider), and the catalogue proves it delivers. That list is the contract; Pact calls it a *pact*. Each act ends with what runs where.
 
 | storefront | | product-catalogue | |
 |---|---|---|---|
@@ -48,7 +48,7 @@ An empty broker with two environments, `test` and `production`, and the original
 )
 ```
 
-Pact starts a mock catalogue that answers exactly that, and the test calls it with the **real** `CatalogueClient`. If it passes, the contract is written and published:
+The test runs the storefront's real `CatalogueClient` against a fake catalogue that answers exactly that. If it passes, the contract is written and published:
 
 ```bash
 make consumer-publish VERSION=1.0.0
@@ -63,13 +63,14 @@ Pact successfully published for storefront version 1.0.0 and provider product-ca
 
 ![The pact is published but not verified yet](img/01-published-unverified.png)
 
-**2. The provider verifies.** The catalogue's verification test fetches the pact, replays each request against the real catalogue, and compares:
+**2. The provider verifies.** The catalogue's verification test gets the contract from the broker, sends each request to the real catalogue, and checks the answers:
 
 ```bash
 make provider-verify VERSION=2.0.0
 ```
 
 ```
+Verifying a pact between storefront (1.0.0) and product-catalogue [PENDING]
   Given product p-1001 exists
   a request for product p-1001
       has status code 200 (OK)
@@ -77,11 +78,12 @@ make provider-verify VERSION=2.0.0
   Given product p-9999 does not exist
   a request for product p-9999
       has status code 404 (OK)
+      has a matching body (OK)
 ```
 
-The output marks the pact `[PENDING]`: no catalogue has passed it before (Act 3a shows why that matters). The result goes to the broker: it now knows storefront 1.0.0 × catalogue 2.0.0 work together. It does not know yet that either runs anywhere; only deploys record that.
+`[PENDING]` means this contract has never passed before; Act 3a shows why that matters. The result goes to the broker: storefront 1.0.0 and catalogue 2.0.0 work together.
 
-**3. Deploy, through the gate.** `make deploy` does what a pipeline does: `can-i-deploy`, and only if the answer is yes, `record-deployment`. The storefront tries to go to `test` first:
+**3. Deploy, through the gate.** Before every deploy, `make deploy` asks the broker `can-i-deploy`; only a yes goes ahead, and the broker records it. The storefront tries `test` first:
 
 ```bash
 make deploy APP=storefront VERSION=1.0.0 ENV=test
@@ -96,7 +98,9 @@ currently in test (no version is currently recorded as deployed/released in this
 
 (make adds `Error 1`: the "no" stops the command, as it would stop a pipeline.)
 
-The gate checks against **what really runs in the target environment**, and no catalogue is recorded in `test` yet: the storefront would call nothing. So the provider goes first. Its own gate checks the consumers running in `test`; there are none, so nothing can break and the answer is yes. Then the consumer:
+The storefront depends on the catalogue, and there is no catalogue in `test` yet, so the storefront can't deploy there.
+
+The catalogue doesn't depend on any other app, and there is no storefront in `test` it could break, so it can deploy. **Catalogue first, then storefront:**
 
 ```bash
 make deploy APP=product-catalogue VERSION=2.0.0 ENV=test
@@ -129,7 +133,7 @@ make deploy APP=product-catalogue VERSION=2.1.0 ENV=test        # yes
 make deploy APP=product-catalogue VERSION=2.1.0 ENV=production  # yes
 ```
 
-Pact ignores extra fields in a response, and so must the consumer: the storefront's JSON decoder skips keys it doesn't know, as most do by default. This time the gate has a real check: catalogue 2.1.0 against the storefront running in each environment.
+Extra fields are fine, because the storefront ignores them. This time the gate also had a storefront to check against, in both environments.
 
 **Now running** in test and production: storefront 1.0.0, catalogue 2.1.0.
 
@@ -137,7 +141,7 @@ Pact ignores extra fields in a response, and so must the consumer: the storefron
 
 *The catalogue renames a field the storefront uses → verification fails → the gate blocks the deploy.*
 
-A tidy-up: `name` becomes `title` (`make goto STEP=2b`). It compiles, and in a real project the catalogue's own unit tests would likely pass too.
+The catalogue renames `name` to `title` (`make goto STEP=2b`). It compiles and its own tests would likely pass, but the storefront still reads `name`.
 
 ```diff
 -    name: String,
@@ -154,7 +158,7 @@ make provider-verify VERSION=2.2.0
     1.1) body: $ Actual map is missing the following keys: name
 ```
 
-The failure names the exact field, and it fails the catalogue's build: this contract passed before, so breaking it counts. The failed result is also published to the broker. In a pipeline the red build stops here (ideally on the pull request, before merge); we deploy anyway to show the gate holds too:
+Verification fails, names the missing field and turns the catalogue's build red. Normally that stops it here, but we try to deploy anyway to show the gate also says no:
 
 ```bash
 make deploy APP=product-catalogue VERSION=2.2.0 ENV=production
@@ -171,7 +175,7 @@ and version 2.2.0 of product-catalogue failed
 
 ![The matrix after Act 2b: 2.2.0 is red and has no environment badge](img/03-act2b-matrix-blocked.png)
 
-There is no test to "fix" on the catalogue side: the contract belongs to the storefront. Undo it: `make goto STEP=2a`. Act 4 does the same rename in an order the gate accepts.
+The rename itself isn't wrong, the order is, so the demo undoes it (`make goto STEP=2a`) and Act 4 does it safely.
 
 **Now running:** unchanged.
 
@@ -179,14 +183,14 @@ There is no test to "fix" on the catalogue side: the contract belongs to the sto
 
 *The storefront asks for a new field → the catalogue doesn't have it → the storefront is blocked, the catalogue isn't.*
 
-The storefront now expects an `imageUrl` (`make goto STEP=3a`). The client and the pact test change together; the test passes, because it runs against Pact's mock:
+The storefront wants to show product images, so it now needs an `imageUrl` (`make goto STEP=3a`). Its pact test passes, because the fake catalogue returns whatever the contract says:
 
 ```diff
            .booleanType("inStock", true)
 +          .stringType("imageUrl", "/images/moon-lamp.png")
 ```
 
-Publish it. Only the provider's build can check a contract, and the catalogue's code didn't change, so nothing would run it. In a real setup the broker fires a **webhook** when a contract changes, starting the catalogue's verification for the versions that matter: its main branch and what is deployed. Here we run it by hand, as the deployed version, 2.1.0:
+The catalogue's code didn't change, so nothing would check the new contract. In real life the broker triggers the catalogue's verification with a **webhook**; here we run it by hand, for the catalogue version in test and production (2.1.0):
 
 ```bash
 make consumer-publish VERSION=1.1.0
@@ -197,10 +201,7 @@ make provider-verify VERSION=2.1.0
 Verifying a pact between storefront (1.1.0) and product-catalogue [PENDING]
 ```
 
-The old contract (storefront 1.0.0, deployed) still passes. The new one fails, but it is **pending**: no catalogue on main has ever passed it, so the failure doesn't fail the catalogue's build (sbt shows `Skipped 1`). A consumer's new wish shouldn't turn the provider red. Two outcomes, then:
-
-- Catalogue build: ✅ green.
-- Result in the broker: ❌ storefront 1.1.0 × catalogue 2.1.0 failed. So:
+The new contract fails because the catalogue has no `imageUrl`. The catalogue's build still stays green (sbt shows `Skipped 1`): a contract that has never passed is **pending** and doesn't fail the build. The failure is recorded though, so the storefront is blocked:
 
 ```bash
 make deploy APP=storefront VERSION=1.1.0 ENV=test
@@ -219,7 +220,7 @@ product-catalogue currently in test (2.1.0) failed
 
 *The catalogue adds the field → deploys → the waiting storefront version now passes the gate.*
 
-The catalogue team sees the new expectation in the broker and adds `imageUrl` (`make goto STEP=3b`):
+The catalogue team sees in the broker what the storefront needs, and adds `imageUrl` (`make goto STEP=3b`):
 
 ```bash
 make provider-verify VERSION=2.3.0                                # both pacts pass
@@ -229,7 +230,7 @@ make deploy APP=product-catalogue VERSION=2.3.0 ENV=production    # yes
 make deploy APP=storefront        VERSION=1.1.0 ENV=production    # yes
 ```
 
-The catalogue's deploys are checked against storefront 1.0.0, which ignores the new field. The storefront rebuilds nothing: same version, same contract, it just asks the gate again.
+The old storefront ignores the new field, and the new storefront doesn't need rebuilding: it just asks the gate again.
 
 **Now running** in test and production: storefront 1.1.0, catalogue 2.3.0.
 
@@ -241,10 +242,10 @@ The same rename as Act 2b, in three small releases.
 
 ```mermaid
 flowchart LR
-    A["4a · EXPAND<br/>provider 2.4.0<br/>sends name AND title"] --> B["4b · MIGRATE<br/>storefront 1.2.0<br/>reads title"] --> C["4c · CONTRACT<br/>provider 2.5.0<br/>sends only title"]
+    A["4a · EXPAND<br/>catalogue 2.4.0<br/>sends name AND title"] --> B["4b · MIGRATE<br/>storefront 1.2.0<br/>reads title"] --> C["4c · CONTRACT<br/>catalogue 2.5.0<br/>sends only title"]
 ```
 
-**4a · Expand: the provider sends both** (`make goto STEP=4a`)
+**4a · Expand: the catalogue sends both** (`make goto STEP=4a`)
 
 ```diff
 -    name: String,
@@ -260,9 +261,9 @@ make deploy APP=product-catalogue VERSION=2.4.0 ENV=test
 make deploy APP=product-catalogue VERSION=2.4.0 ENV=production
 ```
 
-Storefront 1.1.0 still gets `name`; `title` is an extra field it ignores.
+The storefront still reads `name`, so nothing breaks.
 
-**4b · Migrate: the consumer switches to `title`** (`make goto STEP=4b`)
+**4b · Migrate: the storefront switches to `title`** (`make goto STEP=4b`)
 
 ```diff
 -          .stringType("name", "Moon Lamp")
@@ -279,7 +280,7 @@ The new contract passes straight away: catalogue 2.4.0 already sends `title`.
 
 **Now running:** catalogue 2.4.0 everywhere; storefront 1.2.0 in test, 1.1.0 (reads `name`) in production.
 
-**4c · Contract: the provider drops `name`, too early at first** (`make goto STEP=4c`)
+**4c · Contract: the catalogue drops `name`, too early at first** (`make goto STEP=4c`)
 
 ```bash
 make provider-verify VERSION=2.5.0
@@ -290,7 +291,7 @@ make provider-verify VERSION=2.5.0
       has a matching body (FAILED)
 ```
 
-Verification checks **every deployed consumer version**, not just the latest. Storefront 1.1.0 still reads `name` in production, so the build is red and `make deploy … ENV=production` says no. (Test would say yes: only storefront 1.2.0 runs there.) Once the storefront finishes migrating:
+Too early: the storefront in production (1.1.0) still reads `name`, and verification checks **every deployed storefront version**, so it fails and production says no. (Test would say yes: only the new storefront runs there.) First the storefront finishes its switch:
 
 ```bash
 make deploy APP=storefront VERSION=1.2.0 ENV=production
@@ -299,7 +300,7 @@ make deploy APP=product-catalogue VERSION=2.5.0 ENV=test
 make deploy APP=product-catalogue VERSION=2.5.0 ENV=production
 ```
 
-**In the broker:** storefront 1.2.0 × product-catalogue 2.5.0, green, both in production. The red rows are history; badges belong to versions, not pairs, so the red 1.1.0 × 2.5.0 row never ran anywhere.
+**In the broker:** storefront 1.2.0 × product-catalogue 2.5.0, green, both in production. The red rows are earlier attempts; those versions never ran together.
 
 ![The matrix at the end: storefront 1.2.0 and product-catalogue 2.5.0, green, both in test and production](img/04-act4-matrix-final.png)
 
