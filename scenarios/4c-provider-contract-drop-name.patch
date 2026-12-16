@@ -1,0 +1,24 @@
+diff --git a/product-catalogue/src/main/scala/catalogue/Product.scala b/product-catalogue/src/main/scala/catalogue/Product.scala
+--- a/product-catalogue/src/main/scala/catalogue/Product.scala
++++ b/product-catalogue/src/main/scala/catalogue/Product.scala
+@@ -2,7 +2,6 @@
+ 
+ import io.circe.Encoder
+ import io.circe.generic.semiauto.deriveEncoder
+-import io.circe.syntax.*
+ 
+ /** A product, exactly as the catalogue sends it over HTTP.
+   *
+@@ -20,11 +19,4 @@
+ )
+ 
+ object Product:
+-  private val derived: Encoder.AsObject[Product] = deriveEncoder
+-
+-  given Encoder[Product] = Encoder.AsObject.instance { product =>
+-    derived
+-      .encodeObject(product)
+-      // DEPRECATED: still sent while any deployed consumer reads "name". Remove in the contract phase.
+-      .add("name", product.title.asJson)
+-  }
++  given Encoder[Product] = deriveEncoder

@@ -1,0 +1,12 @@
+diff --git a/product-catalogue/src/main/scala/catalogue/Product.scala b/product-catalogue/src/main/scala/catalogue/Product.scala
+--- a/product-catalogue/src/main/scala/catalogue/Product.scala
++++ b/product-catalogue/src/main/scala/catalogue/Product.scala
+@@ -10,7 +10,7 @@
+   */
+ final case class Product(
+     id: String,
+-    name: String,
++    title: String,
+     priceInCents: Int,
+     currency: String,
+     inStock: Boolean,

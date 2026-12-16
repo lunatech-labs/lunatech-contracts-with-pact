@@ -1,0 +1,45 @@
+diff --git a/storefront/src/main/scala/storefront/CatalogueProduct.scala b/storefront/src/main/scala/storefront/CatalogueProduct.scala
+--- a/storefront/src/main/scala/storefront/CatalogueProduct.scala
++++ b/storefront/src/main/scala/storefront/CatalogueProduct.scala
+@@ -10,7 +10,7 @@
+   */
+ final case class CatalogueProduct(
+     id: String,
+-    name: String,
++    title: String,
+     priceInCents: Int,
+     currency: String,
+     inStock: Boolean,
+diff --git a/storefront/src/main/scala/storefront/ProductPage.scala b/storefront/src/main/scala/storefront/ProductPage.scala
+--- a/storefront/src/main/scala/storefront/ProductPage.scala
++++ b/storefront/src/main/scala/storefront/ProductPage.scala
+@@ -16,7 +16,7 @@
+ 
+   def from(product: CatalogueProduct): ProductPage =
+     ProductPage(
+-      name = product.name,
++      name = product.title,
+       price = s"${BigDecimal(product.priceInCents, 2)} ${product.currency}", // 1999 -> "19.99 EUR", in any locale
+       availability = if product.inStock then "In stock" else "Sold out",
+       imageUrl = product.imageUrl
+diff --git a/storefront/src/test/scala/storefront/CatalogueClientPactSuite.scala b/storefront/src/test/scala/storefront/CatalogueClientPactSuite.scala
+--- a/storefront/src/test/scala/storefront/CatalogueClientPactSuite.scala
++++ b/storefront/src/test/scala/storefront/CatalogueClientPactSuite.scala
+@@ -34,7 +34,7 @@
+         // Matchers say "any value of this type", so the contract is about the SHAPE, not exact data.
+         PactDslJsonBody()
+           .stringType("id", "p-1001")
+-          .stringType("name", "Moon Lamp")
++          .stringType("title", "Moon Lamp")
+           .intType("priceInCents", 1999)
+           .stringType("currency", "EUR")
+           .booleanType("inStock", true)
+@@ -55,7 +55,7 @@
+   pactTest("reads an existing product") { mockServer =>
+     clientFor(mockServer.getUrl).use { client =>
+       client.findProduct("p-1001").map { product =>
+-        assertEquals(product.map(_.name), Some("Moon Lamp"))
++        assertEquals(product.map(_.title), Some("Moon Lamp"))
+         assertEquals(product.map(ProductPage.from).map(_.price), Some("19.99 EUR"))
+       }
+     }

@@ -1,0 +1,29 @@
+diff --git a/product-catalogue/src/main/scala/catalogue/Product.scala b/product-catalogue/src/main/scala/catalogue/Product.scala
+--- a/product-catalogue/src/main/scala/catalogue/Product.scala
++++ b/product-catalogue/src/main/scala/catalogue/Product.scala
+@@ -14,7 +14,8 @@
+     priceInCents: Int,
+     currency: String,
+     inStock: Boolean,
+-    description: String
++    description: String,
++    imageUrl: String
+ )
+ 
+ object Product:
+diff --git a/product-catalogue/src/main/scala/catalogue/ProductRepository.scala b/product-catalogue/src/main/scala/catalogue/ProductRepository.scala
+--- a/product-catalogue/src/main/scala/catalogue/ProductRepository.scala
++++ b/product-catalogue/src/main/scala/catalogue/ProductRepository.scala
+@@ -16,9 +16,9 @@
+ 
+ object ProductRepository:
+   val sampleProducts: List[Product] = List(
+-    Product("p-1001", "Moon Lamp", 1999, "EUR", true, "A desk lamp shaped like a full moon."),
+-    Product("p-1002", "Rocket Mug", 1250, "EUR", true, "Holds 350 ml of coffee. Not rated for launch."),
+-    Product("p-1003", "Star Map Poster", 899, "EUR", false, "An imaginary night sky, printed on A2 paper.")
++    Product("p-1001", "Moon Lamp", 1999, "EUR", true, "A desk lamp shaped like a full moon.", "/images/moon-lamp.png"),
++    Product("p-1002", "Rocket Mug", 1250, "EUR", true, "Holds 350 ml of coffee. Not rated for launch.", "/images/rocket-mug.png"),
++    Product("p-1003", "Star Map Poster", 899, "EUR", false, "An imaginary night sky, printed on A2 paper.", "/images/star-map.png")
+   )
+ 
+   def withSampleData(): ProductRepository = ProductRepository(sampleProducts.map(p => p.id -> p).toMap)
