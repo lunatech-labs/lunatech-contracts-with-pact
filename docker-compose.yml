@@ -1,0 +1,56 @@
+# The Pact Broker, running locally at http://localhost:9292 (override the port with BROKER_PORT)
+#
+#   make demo   starts postgres + broker with empty data (and waits until healthy)
+#   make down   stops them
+#
+# pact-broker-cli is a tool, not a service: scripts/lib.sh runs it on demand
+# in a throwaway container, so the broker's start never starts it.
+
+name: contracts-with-pact
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: pact
+      POSTGRES_PASSWORD: pact
+      POSTGRES_DB: pact_broker
+    volumes:
+      - broker-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pact -d pact_broker"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  pact-broker:
+    image: pactfoundation/pact-broker:3.2.0-pactbroker2.124.0
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${BROKER_PORT:-9292}:9292"
+    environment:
+      PACT_BROKER_DATABASE_URL: postgres://pact:pact@postgres/pact_broker
+      PACT_BROKER_PORT: "9292"
+      PACT_BROKER_LOG_LEVEL: WARN
+      PACT_BROKER_BASE_URL: http://localhost:${BROKER_PORT:-9292}
+      # A pacticipant's branch called "main" becomes its main branch (used by the mainBranch selector).
+      PACT_BROKER_AUTO_DETECT_MAIN_BRANCH: "true"
+      PACT_BROKER_MAIN_BRANCH_CANDIDATES: main
+      # Start empty: no "Example App" / "Example API" sample pact.
+      PACT_BROKER_SEED_EXAMPLE_DATA: "false"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9292/diagnostic/status/heartbeat || exit 1"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
+  pact-broker-cli:
+    image: pactfoundation/pact-broker-cli:1.0.1
+    profiles: [tools]
+    environment:
+      PACT_BROKER_BASE_URL: http://pact-broker:9292
+
+volumes:
+  broker-data:
