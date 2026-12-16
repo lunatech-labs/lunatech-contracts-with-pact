@@ -1,0 +1,12 @@
+target/
+.bsp/
+.idea/
+.vscode/
+.metals/
+.bloop/
+metals.sbt
+.DS_Store
+*.orig
+*.rej
+.demo-state
+.demo.log
