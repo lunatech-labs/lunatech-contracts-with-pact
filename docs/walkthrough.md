@@ -2,9 +2,9 @@
 
 # Walkthrough
 
-What `make demo` does, step by step: the commands it runs, their output, and what to look at in the broker. Each act builds on the previous one. Code changes are patches the demo applies with `make goto` (see [scenarios](../scenarios/README.md)).
+Every step of the demo: the commands, their output, and what to look at in the broker. Run the commands yourself, act by act and in order, starting with `make reset`; or let `make demo` run them for you. Each act builds on the previous one. You never edit code: `make goto STEP=…` applies each change, and the diffs here only show what changed (full patches in [scenarios](../scenarios/README.md)).
 
-Versions are readable numbers here so the broker tells the story; real pipelines use the git SHA. Running `make demo` again starts over.
+Versions are readable numbers here so the broker tells the story; real pipelines use the git SHA. `make reset` starts over.
 
 Pact is **consumer-driven**: the storefront (consumer) writes down what it needs from the catalogue (provider), and the catalogue proves it delivers. That list is the contract; Pact calls it a *pact*. Each act ends with what runs where.
 
@@ -119,7 +119,7 @@ make deploy APP=storefront        VERSION=1.0.0 ENV=production
 
 *The catalogue adds a field no contract uses → verification passes → it deploys, without asking the storefront team.*
 
-The catalogue adds a `description` (`make goto STEP=2a`):
+The catalogue adds a `description`:
 
 ```diff
 -    inStock: Boolean
@@ -128,6 +128,7 @@ The catalogue adds a `description` (`make goto STEP=2a`):
 ```
 
 ```bash
+make goto STEP=2a                                               # the code change
 make provider-verify VERSION=2.1.0                              # passes
 make deploy APP=product-catalogue VERSION=2.1.0 ENV=test        # yes
 make deploy APP=product-catalogue VERSION=2.1.0 ENV=production  # yes
@@ -141,7 +142,7 @@ Extra fields are fine, because the storefront ignores them. This time the gate a
 
 *The catalogue renames a field the storefront uses → verification fails → the gate blocks the deploy.*
 
-The catalogue renames `name` to `title` (`make goto STEP=2b`). It compiles and its own tests would likely pass, but the storefront still reads `name`.
+The catalogue renames `name` to `title`. It compiles and its own tests would likely pass, but the storefront still reads `name`.
 
 ```diff
 -    name: String,
@@ -149,6 +150,7 @@ The catalogue renames `name` to `title` (`make goto STEP=2b`). It compiles and i
 ```
 
 ```bash
+make goto STEP=2b
 make provider-verify VERSION=2.2.0
 ```
 
@@ -175,7 +177,11 @@ and version 2.2.0 of product-catalogue failed
 
 ![The matrix after Act 2b: 2.2.0 is red and has no environment badge](img/03-act2b-matrix-blocked.png)
 
-The rename itself isn't wrong, the order is, so the demo undoes it (`make goto STEP=2a`) and Act 4 does it safely.
+The rename itself isn't wrong, the order is, so undo it; Act 4 does it safely:
+
+```bash
+make goto STEP=2a
+```
 
 **Now running:** unchanged.
 
@@ -183,7 +189,7 @@ The rename itself isn't wrong, the order is, so the demo undoes it (`make goto S
 
 *The storefront asks for a new field → the catalogue doesn't have it → the storefront is blocked, the catalogue isn't.*
 
-The storefront wants to show product images, so it now needs an `imageUrl` (`make goto STEP=3a`). Its pact test passes, because the fake catalogue returns whatever the contract says:
+The storefront wants to show product images, so it now needs an `imageUrl`. Its pact test passes, because the fake catalogue returns whatever the contract says:
 
 ```diff
            .booleanType("inStock", true)
@@ -193,6 +199,7 @@ The storefront wants to show product images, so it now needs an `imageUrl` (`mak
 The catalogue's code didn't change, so nothing would check the new contract. In real life the broker triggers the catalogue's verification with a **webhook**; here we run it by hand, for the catalogue version in test and production (2.1.0):
 
 ```bash
+make goto STEP=3a
 make consumer-publish VERSION=1.1.0
 make provider-verify VERSION=2.1.0
 ```
@@ -220,9 +227,10 @@ product-catalogue currently in test (2.1.0) failed
 
 *The catalogue adds the field → deploys → the waiting storefront version now passes the gate.*
 
-The catalogue team sees in the broker what the storefront needs, and adds `imageUrl` (`make goto STEP=3b`):
+The catalogue team sees in the broker what the storefront needs, and adds `imageUrl`:
 
 ```bash
+make goto STEP=3b
 make provider-verify VERSION=2.3.0                                # both pacts pass
 make deploy APP=product-catalogue VERSION=2.3.0 ENV=test          # yes
 make deploy APP=storefront        VERSION=1.1.0 ENV=test          # yes, now
@@ -245,7 +253,7 @@ flowchart LR
     A["4a · EXPAND<br/>catalogue 2.4.0<br/>sends name AND title"] --> B["4b · MIGRATE<br/>storefront 1.2.0<br/>reads title"] --> C["4c · CONTRACT<br/>catalogue 2.5.0<br/>sends only title"]
 ```
 
-**4a · Expand: the catalogue sends both** (`make goto STEP=4a`)
+**4a · Expand: the catalogue sends both**
 
 ```diff
 -    name: String,
@@ -256,6 +264,7 @@ flowchart LR
 ```
 
 ```bash
+make goto STEP=4a
 make provider-verify VERSION=2.4.0
 make deploy APP=product-catalogue VERSION=2.4.0 ENV=test
 make deploy APP=product-catalogue VERSION=2.4.0 ENV=production
@@ -263,7 +272,7 @@ make deploy APP=product-catalogue VERSION=2.4.0 ENV=production
 
 The storefront still reads `name`, so nothing breaks.
 
-**4b · Migrate: the storefront switches to `title`** (`make goto STEP=4b`)
+**4b · Migrate: the storefront switches to `title`**
 
 ```diff
 -          .stringType("name", "Moon Lamp")
@@ -271,6 +280,7 @@ The storefront still reads `name`, so nothing breaks.
 ```
 
 ```bash
+make goto STEP=4b
 make consumer-publish VERSION=1.2.0
 make provider-verify VERSION=2.4.0       # the webhook, by hand
 make deploy APP=storefront VERSION=1.2.0 ENV=test
@@ -280,9 +290,10 @@ The new contract passes straight away: catalogue 2.4.0 already sends `title`.
 
 **Now running:** catalogue 2.4.0 everywhere; storefront 1.2.0 in test, 1.1.0 (reads `name`) in production.
 
-**4c · Contract: the catalogue drops `name`, too early at first** (`make goto STEP=4c`)
+**4c · Contract: the catalogue drops `name`, too early at first**
 
 ```bash
+make goto STEP=4c
 make provider-verify VERSION=2.5.0
 ```
 
@@ -291,7 +302,13 @@ make provider-verify VERSION=2.5.0
       has a matching body (FAILED)
 ```
 
-Too early: the storefront in production (1.1.0) still reads `name`, and verification checks **every deployed storefront version**, so it fails and production says no. (Test would say yes: only the new storefront runs there.) First the storefront finishes its switch:
+Too early: the storefront in production (1.1.0) still reads `name`, and verification checks **every deployed storefront version**, so it fails and production says no. (Test would say yes: only the new storefront runs there.)
+
+```bash
+make deploy APP=product-catalogue VERSION=2.5.0 ENV=production   # no
+```
+
+First the storefront finishes its switch:
 
 ```bash
 make deploy APP=storefront VERSION=1.2.0 ENV=production

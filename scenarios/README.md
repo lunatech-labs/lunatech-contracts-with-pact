@@ -1,6 +1,6 @@
 # Demo scenarios
 
-Each patch is one code change from the [walkthrough](../docs/walkthrough.md). You can make the change by hand (the walkthrough shows each diff), or let `make goto STEP=<step>` apply it.
+Each patch is one code change from the [walkthrough](../docs/walkthrough.md), which shows its diff. `make goto STEP=<step>` applies it, so you never edit code by hand.
 
 | Step | Patch | Who | Change | Expected outcome |
 |---|---|---|---|---|
