@@ -4,7 +4,7 @@
 
 Every step of the demo: the commands, their output, and what to look at in the broker. Run the commands yourself, act by act and in order, starting with `make reset`; or let `make demo` run them for you. Each act builds on the previous one. You never edit code: `make goto STEP=…` applies each change, and the diffs here only show what changed (full patches in [scenarios](../scenarios/README.md)).
 
-Versions are readable numbers here so the broker tells the story; real pipelines use the git SHA. `make reset` starts over.
+Versions are readable numbers here so the broker tells the story; real pipelines use the git SHA and branch. `make reset` starts over.
 
 Pact is **consumer-driven**: the storefront (consumer) writes down what it needs from the catalogue (provider), and the catalogue proves it delivers. That list is the contract; Pact calls it a *pact*. Each act ends with what runs where.
 
@@ -48,7 +48,7 @@ An empty broker with two environments, `test` and `production`, and the original
 )
 ```
 
-The test runs the storefront's real `CatalogueClient` against a fake catalogue that answers exactly that. If it passes, the contract is written and published:
+The test runs the storefront's real `CatalogueClient` against a stand-in catalogue that answers exactly that. If it passes, the contract is written and published:
 
 ```bash
 make consumer-publish VERSION=1.0.0
@@ -189,7 +189,7 @@ make goto STEP=2a
 
 *The storefront asks for a new field → the catalogue doesn't have it → the storefront is blocked, the catalogue isn't.*
 
-The storefront wants to show product images, so it now needs an `imageUrl`. Its pact test passes, because the fake catalogue returns whatever the contract says:
+The storefront wants to show product images, so it now needs an `imageUrl`. Its pact test passes, because the stand-in catalogue returns whatever the contract says:
 
 ```diff
            .booleanType("inStock", true)

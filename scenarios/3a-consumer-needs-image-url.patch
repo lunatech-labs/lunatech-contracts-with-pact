@@ -43,3 +43,12 @@ diff --git a/storefront/src/test/scala/storefront/CatalogueClientPactSuite.scala
        )
        // Interaction 2: a product that does not exist
        .`given`("product p-9999 does not exist")
+@@ -54,7 +55,7 @@
+   pactTest("reads an existing product") { mockServer =>
+     clientFor(mockServer.getUrl).use { client =>
+       client.findProduct("p-1001").map { product =>
+-        assertEquals(product.map(ProductPage.from), Some(ProductPage("Moon Lamp", "19.99 EUR", "In stock")))
++        assertEquals(product.map(ProductPage.from), Some(ProductPage("Moon Lamp", "19.99 EUR", "In stock", "/images/moon-lamp.png")))
+       }
+     }
+   }

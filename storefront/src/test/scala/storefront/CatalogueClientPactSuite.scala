@@ -12,8 +12,8 @@ import pact4s.munit.RequestResponsePactForger
 /** CONSUMER side of the contract.
   *
   * 1. We declare what the storefront needs from the product catalogue.
-  * 2. Pact starts a mock catalogue that answers exactly that.
-  * 3. Our REAL CatalogueClient calls the mock. If the client sends something we did not declare, or cannot handle
+  * 2. Pact starts a stand-in catalogue that answers exactly that.
+  * 3. Our REAL CatalogueClient calls the stand-in. If the client sends something we did not declare, or cannot handle
   *    the declared response, the test fails.
   * 4. Only when every test passes is the contract written to storefront/target/pacts/storefront-product-catalogue.json
   */
@@ -54,8 +54,7 @@ class CatalogueClientPactSuite extends CatsEffectSuite with RequestResponsePactF
   pactTest("reads an existing product") { mockServer =>
     clientFor(mockServer.getUrl).use { client =>
       client.findProduct("p-1001").map { product =>
-        assertEquals(product.map(_.name), Some("Moon Lamp"))
-        assertEquals(product.map(ProductPage.from).map(_.price), Some("19.99 EUR"))
+        assertEquals(product.map(ProductPage.from), Some(ProductPage("Moon Lamp", "19.99 EUR", "In stock")))
       }
     }
   }

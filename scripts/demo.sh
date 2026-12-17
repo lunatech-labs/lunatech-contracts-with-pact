@@ -104,7 +104,7 @@ prompt continue
 
 # ─────────────────────────────────────────────────────────────────────────────
 act "Act 1 · The happy path: contract, verify, deploy"
-say "The storefront's pact test runs its real client against a fake catalogue and writes down what the storefront needs: the requests it makes and the fields it reads. Once the test passes, this contract is published to the broker."
+say "The storefront's pact test runs its real client against a stand-in catalogue and writes down what the storefront needs: the requests it makes and the fields it reads. Once the test passes, this contract is published to the broker."
 step pass make consumer-publish VERSION=1.0.0
 look "one contract, storefront -> product-catalogue, not verified yet. The document icon shows it as readable API docs."
 prompt continue
@@ -156,7 +156,7 @@ prompt continue
 
 # ─────────────────────────────────────────────────────────────────────────────
 act "Act 3a · The consumer needs something new, and ships first: blocked"
-say "The storefront wants to show product images, so it now needs an 'imageUrl' field. Its pact test passes, because the fake catalogue returns whatever the contract says."
+say "The storefront wants to show product images, so it now needs an 'imageUrl' field. Its pact test passes, because the stand-in catalogue returns whatever the contract says."
 step pass make goto STEP=3a
 step pass make consumer-publish VERSION=1.1.0
 say "The catalogue's code didn't change, so nothing would check the new contract. In real life the broker triggers the catalogue's verification with a webhook; here we run it by hand, for the catalogue version in test and production (2.1.0)."

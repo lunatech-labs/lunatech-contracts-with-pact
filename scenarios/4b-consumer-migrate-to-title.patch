@@ -34,12 +34,3 @@ diff --git a/storefront/src/test/scala/storefront/CatalogueClientPactSuite.scala
            .intType("priceInCents", 1999)
            .stringType("currency", "EUR")
            .booleanType("inStock", true)
-@@ -55,7 +55,7 @@
-   pactTest("reads an existing product") { mockServer =>
-     clientFor(mockServer.getUrl).use { client =>
-       client.findProduct("p-1001").map { product =>
--        assertEquals(product.map(_.name), Some("Moon Lamp"))
-+        assertEquals(product.map(_.title), Some("Moon Lamp"))
-         assertEquals(product.map(ProductPage.from).map(_.price), Some("19.99 EUR"))
-       }
-     }
